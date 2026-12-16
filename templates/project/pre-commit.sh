@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# ai-creator-kit pre-commit
 echo "[pre-commit] Ejecutando rieles deterministas..."
 
 if [ -f "go.mod" ]; then
@@ -39,6 +40,22 @@ if [ -n "$php_files" ]; then
   for f in $php_files; do
     php -l "$f"
   done
+fi
+
+# Documentación determinista (0 tokens): wiki + GraphML + Obsidian en el MISMO commit
+if [ -f ".agents/tools/generate_docs_graph.py" ]; then
+  python3 .agents/tools/generate_docs_graph.py . && git add docs/architecture.graphml docs/wiki docs/obsidian 2>/dev/null || true
+fi
+
+# Cambio grande: recordar los 12 *DD
+changed=$(git diff --cached --numstat | awk '{s+=$1+$2} END {print s+0}')
+if [ "${changed:-0}" -gt 500 ]; then
+  echo "[pre-commit] AVISO: cambio grande (${changed} líneas). Actualiza docs/dd/: TDD BDD ATDD SDD DDD MDD IDD ADD EDD CDD PDD UXDD (en paralelo)."
+fi
+
+# Encadenar hook previo del usuario si existe
+if [ -x ".git/hooks/pre-commit.user" ]; then
+  .git/hooks/pre-commit.user
 fi
 
 echo "[pre-commit] Todo en orden."

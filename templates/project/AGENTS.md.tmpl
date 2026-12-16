@@ -1,5 +1,7 @@
 # AGENTS.md — {{PROJECT_NAME}}
 
+Reglas comunes: `/Volumes/SSD1TB/Proyectos IA/AGENTS.md` (si no existe en esta PC, usa solo este archivo). Las reglas comunes ganan; este archivo solo agrega.
+
 Compatible con **Antigravity**, **Claude Code / Desktop** (`CLAUDE.md`), **OpenCode Desktop** (`opencode.json`), **Gemini** (`GEMINI.md`) y **ChatGPT Desktop** (`CHATGPT.md`).
 
 ## Stack Detectado
@@ -16,6 +18,11 @@ Compatible con **Antigravity**, **Claude Code / Desktop** (`CLAUDE.md`), **OpenC
 - **Verificación obligatoria**: Prohibido dar por terminada una tarea sin ejecutar los checks reales y verlos pasar:
 {{CHECKS}}
 - **Preserva secretos y datos**: Nunca imprimas ni commitees `.env`, llaves SSH ni credenciales.
+
+## 2b. Documentación automática al commit (0 tokens)
+- El hook `pre-commit` ejecuta `.agents/tools/generate_docs_graph.py` y agrega al mismo commit: `docs/architecture.graphml` (yEd), `docs/wiki/INDEX.md` y `docs/obsidian/`. No se hacen commits extra de documentación.
+- **Cambio grande** (>500 líneas, componente nuevo o borrado): el hook avisa y se deben actualizar en `docs/dd/` los 12 documentos TDD, BDD, ATDD, SDD, DDD, MDD, IDD, ADD, EDD, CDD, PDD y UXDD (IDs estables), en paralelo con subagentes. Si no puedes mantener uno al día, dilo.
+- Mantén `ESTADO.md` (tras cada paso) y `LECCIONES.md` (cada error) como en las reglas comunes.
 
 ## 3. Gate de Revisión EGM (Antes de Commit en cambios críticos)
 - Audita arquitectura, detalles de código y simplicidad con personas EGM (`egm-design`, `egm-codebase-details`, `egm-zoom-out`, `egm-implementation-readiness`).

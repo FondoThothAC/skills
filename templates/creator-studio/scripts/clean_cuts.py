@@ -91,6 +91,65 @@ def build_keep_segments(duration: float, silences: list[tuple[float, float]], pa
     return merged
 
 
+FILLERS = {
+    "es": {"eh", "em", "mm", "este", "o sea", "pues", "ehh", "mmm", "bueno"},
+    "en": {"uh", "um", "uhm", "erm", "like", "you know"},
+}
+
+
+def norm_word(w: str) -> str:
+    return re.sub(r"[^\wáéíóúñü ]", "", w.lower()).strip()
+
+
+def load_words(transcript_path: Path) -> list[dict]:
+    data = json.loads(transcript_path.read_text(encoding="utf-8"))
+    words: list[dict] = []
+    for seg in data.get("segments", []):
+        words.extend(seg.get("words", []))
+    return words
+
+
+def find_filler_cuts(words: list[dict], langs: list[str]) -> list[dict]:
+    fill: set[str] = set()
+    for lg in langs:
+        fill |= FILLERS.get(lg, set())
+    cuts = []
+    for w in words:
+        if norm_word(w["word"]) in fill:
+            cuts.append({"start": w["start"], "end": w["end"], "reason": f"muletilla: {norm_word(w['word'])}"})
+    return cuts
+
+
+def find_repeat_cuts(transcript_path: Path, threshold: float = 0.85) -> list[dict]:
+    """Toma repetida: segmento casi igual al siguiente -> se descarta el anterior."""
+    import difflib
+    data = json.loads(transcript_path.read_text(encoding="utf-8"))
+    segs = data.get("segments", [])
+    cuts = []
+    for a, b in zip(segs, segs[1:]):
+        ta, tb = norm_word(a.get("text", "")), norm_word(b.get("text", ""))
+        if len(ta) > 8 and difflib.SequenceMatcher(None, ta, tb).ratio() >= threshold:
+            cuts.append({"start": a["start"], "end": a["end"], "reason": "toma repetida"})
+    return cuts
+
+
+def subtract_cuts(segments: list[dict], cuts: list[dict]) -> list[dict]:
+    """Resta los cortes de los segmentos a conservar (cortes caen entre palabras)."""
+    out = segments
+    for c in sorted(cuts, key=lambda x: x["start"]):
+        nxt = []
+        for s in out:
+            if c["end"] <= s["start"] or c["start"] >= s["end"]:
+                nxt.append(s)
+                continue
+            if c["start"] - s["start"] > 0.1:
+                nxt.append({"start": s["start"], "end": round(c["start"], 3)})
+            if s["end"] - c["end"] > 0.1:
+                nxt.append({"start": round(c["end"], 3), "end": s["end"]})
+        out = nxt
+    return out
+
+
 def render_clean_cuts(video_path: Path, segments: list[dict], out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     filter_parts: list[str] = []
@@ -136,6 +195,8 @@ def main() -> int:
     parser.add_argument("--min-silence", type=float, default=0.55, help="Duración mínima de silencio a cortar (s)")
     parser.add_argument("--pad-pre", type=float, default=0.12, help="Margen antes de palabra (s)")
     parser.add_argument("--pad-post", type=float, default=0.15, help="Margen después de palabra (s)")
+    parser.add_argument("--transcript", default=None, help="JSON de transcribe_local.py (timestamps por palabra) para muletillas y tomas repetidas")
+    parser.add_argument("--fillers", default="es,en", help="Idiomas de muletillas separados por coma")
     parser.add_argument("--render", action="store_true", help="Renderizar corte limpio en out/<stem>_clean.mp4 (solo tras PAUSA 1)")
     args = parser.parse_args()
 
@@ -150,12 +211,20 @@ def main() -> int:
     silences = detect_silences(video_path, args.noise_db, args.min_silence)
     segments = build_keep_segments(info["duration"], silences, args.pad_pre, args.pad_post)
 
+    word_cuts: list[dict] = []
+    if args.transcript:
+        tp = Path(args.transcript)
+        word_cuts = find_filler_cuts(load_words(tp), args.fillers.split(",")) + find_repeat_cuts(tp)
+        segments = subtract_cuts(segments, word_cuts)
+        print(f"[OK] {len(word_cuts)} cortes por transcript (muletillas/tomas repetidas)")
+
     plan_path = Path(args.plan_out) if args.plan_out else Path("transcript") / f"{video_path.stem}_clean_plan.json"
     plan_path.parent.mkdir(parents=True, exist_ok=True)
     plan = {
         "source": str(video_path),
         "meta": info,
         "silences_detected": len(silences),
+        "word_cuts": word_cuts,
         "keep_segments": segments,
     }
     plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

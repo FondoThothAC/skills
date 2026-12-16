@@ -100,9 +100,22 @@ def apply_to_project(project_dir: Path, dry_run: bool, force: bool) -> None:
             shutil.copy2(TMPL_DIR / "claude-settings.json", claude_settings_dst)
             print(f"  [OK] {claude_settings_dst}")
 
+    tool_dst = project_dir / ".agents" / "tools" / "generate_docs_graph.py"
+    if dry_run:
+        print(f"  [dry-run] Copiaría {tool_dst}")
+    else:
+        tool_dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT_DIR / "scripts" / "generate_docs_graph.py", tool_dst)
+        print(f"  [OK] {tool_dst}")
+
     git_hooks_dir = project_dir / ".git" / "hooks"
     if git_hooks_dir.is_dir():
         pre_commit_dst = git_hooks_dir / "pre-commit"
+        if pre_commit_dst.exists() and force and "ai-creator-kit" not in pre_commit_dst.read_text(errors="ignore"):
+            backup = git_hooks_dir / "pre-commit.user"
+            if not backup.exists() and not dry_run:
+                shutil.copy2(pre_commit_dst, backup)
+                print(f"  [backup] Hook previo guardado en {backup} (se encadena)")
         if not pre_commit_dst.exists() or force:
             if dry_run:
                 print(f"  [dry-run] Instalaría hook {pre_commit_dst}")

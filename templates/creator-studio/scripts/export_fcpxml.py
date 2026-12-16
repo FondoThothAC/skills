@@ -3,80 +3,81 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Exporta un proyecto FCPXML básico (capas: clip original + gráficos) en xml/ para Final Cut Pro."""
+"""Exporta FCPXML 1.10 válido: spine con segmentos y overlays como connected clips anidados."""
 
 from __future__ import annotations
 
 import argparse
 import json
+from fractions import Fraction
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+FPS = 30
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Genera archivo .fcpxml básico para Final Cut Pro")
-    parser.add_argument("plan", help="JSON de plan de cortes (transcript/<stem>_clean_plan.json)")
-    parser.add_argument("--overlays", default=None, help="JSON opcional con gráficos [{path, start, duration, name}]")
-    parser.add_argument("--out", default=None, help="Ruta de salida .fcpxml (default: xml/<stem>.fcpxml)")
-    args = parser.parse_args()
 
-    plan_path = Path(args.plan).resolve()
-    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+def t(seconds: float) -> str:
+    """Tiempo racional alineado a frames: N/30s."""
+    frames = round(Fraction(seconds).limit_denominator(1000) * FPS)
+    return f"{frames * 1}/{FPS}s" if frames else "0s"
+
+
+def build_xml(plan: dict, overlays: list[dict]) -> str:
     source_path = Path(plan["source"]).resolve()
     meta = plan.get("meta", {"width": 1920, "height": 1080, "duration": 60.0})
     segments = plan.get("keep_segments", [{"start": 0.0, "end": meta["duration"]}])
-    overlays = json.loads(Path(args.overlays).read_text(encoding="utf-8")) if args.overlays else []
-
-    out_path = Path(args.out) if args.out else Path("xml") / f"{source_path.stem}.fcpxml"
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    fps = 30
-    total_dur = sum(max(0.0, s["end"] - s["start"]) for s in segments)
 
     resources = [
-        f'<format id="r1" name="FFVideoFormat{meta["width"]}x{meta["height"]}p{fps}" width="{meta["width"]}" height="{meta["height"]}" frameDuration="1/{fps}s"/>',
-        f'<asset id="r2" name="{escape(source_path.name)}" src="file://{escape(str(source_path))}" start="0s" duration="{meta["duration"]}s" hasVideo="1" hasAudio="1" format="r1"/>',
+        f'<format id="r1" name="FFVideoFormat{meta["width"]}x{meta["height"]}p{FPS}" width="{meta["width"]}" height="{meta["height"]}" frameDuration="1/{FPS}s"/>',
+        f'<asset id="r2" name="{escape(source_path.name)}" src="file://{escape(str(source_path))}" start="0s" duration="{t(meta["duration"])}" hasVideo="1" hasAudio="1" format="r1"/>',
     ]
     for i, ov in enumerate(overlays, start=3):
         ov_p = Path(ov["path"]).resolve()
         resources.append(
-            f'<asset id="r{i}" name="{escape(ov_p.name)}" src="file://{escape(str(ov_p))}" start="0s" duration="{ov.get("duration", 3)}s" hasVideo="1" format="r1"/>'
+            f'<asset id="r{i}" name="{escape(ov_p.name)}" src="file://{escape(str(ov_p))}" start="0s" duration="{t(float(ov.get("duration", 3)))}" hasVideo="1" format="r1"/>'
         )
 
-    spine_clips: list[str] = []
+    # Cada overlay se ancla (connected clip) al segmento del spine que contiene su inicio en la línea de tiempo final
+    spans = []
     offset = 0.0
     for seg in segments:
-        dur = round(max(0.05, seg["end"] - seg["start"]), 3)
-        spine_clips.append(
-            f'<asset-clip ref="r2" offset="{offset:.3f}s" name="{escape(source_path.stem)}" start="{seg["start"]:.3f}s" duration="{dur:.3f}s"/>'
-        )
+        dur = max(0.05, seg["end"] - seg["start"])
+        spans.append((offset, offset + dur, seg))
         offset += dur
+    total = offset
 
-    overlay_clips: list[str] = []
+    children: dict[int, list[str]] = {i: [] for i in range(len(spans))}
     for i, ov in enumerate(overlays, start=3):
         ov_start = float(ov.get("start", 0.0))
         ov_dur = float(ov.get("duration", 3.0))
-        overlay_clips.append(
-            f'<asset-clip ref="r{i}" lane="1" offset="{ov_start:.3f}s" name="{escape(ov.get("name", f"gfx_{i}"))}" duration="{ov_dur:.3f}s"/>'
+        idx = next((k for k, (a, b, _) in enumerate(spans) if a <= ov_start < b), len(spans) - 1)
+        a, _, seg = spans[idx]
+        parent_time = seg["start"] + max(0.0, ov_start - a)
+        children[idx].append(
+            f'<asset-clip ref="r{i}" lane="1" offset="{t(parent_time)}" name="{escape(ov.get("name", f"gfx_{i}"))}" duration="{t(ov_dur)}"/>'
         )
 
-    resources_xml = "\n    ".join(resources)
-    spine_xml = "\n            ".join(spine_clips)
-    overlay_xml = "\n            ".join(overlay_clips)
+    spine = []
+    for k, (a, b, seg) in enumerate(spans):
+        inner = "".join(children[k])
+        spine.append(
+            f'<asset-clip ref="r2" offset="{t(a)}" name="{escape(source_path.stem)}" start="{t(seg["start"])}" duration="{t(b - a)}">{inner}</asset-clip>'
+        )
 
-    xml_content = f"""<?xml version="1.0" encoding="UTF-8"?>
+    res_xml = "\n    ".join(resources)
+    spine_xml = "\n            ".join(spine)
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE fcpxml>
 <fcpxml version="1.10">
   <resources>
-    {resources_xml}
+    {res_xml}
   </resources>
   <library>
     <event name="Antigravity Edits">
       <project name="{escape(source_path.stem)}">
-        <sequence format="r1" duration="{total_dur:.3f}s">
+        <sequence format="r1" duration="{t(total)}" tcStart="0s" tcFormat="NDF">
           <spine>
             {spine_xml}
-            {overlay_xml}
           </spine>
         </sequence>
       </project>
@@ -84,7 +85,20 @@ def main() -> int:
   </library>
 </fcpxml>
 """
-    out_path.write_text(xml_content, encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Genera .fcpxml para Final Cut Pro")
+    parser.add_argument("plan", help="JSON de plan de cortes (transcript/<stem>_clean_plan.json)")
+    parser.add_argument("--overlays", default=None, help="JSON opcional [{path, start, duration, name}]")
+    parser.add_argument("--out", default=None, help="Salida .fcpxml (default: xml/<stem>.fcpxml)")
+    args = parser.parse_args()
+
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    overlays = json.loads(Path(args.overlays).read_text(encoding="utf-8")) if args.overlays else []
+    out_path = Path(args.out) if args.out else Path("xml") / f"{Path(plan['source']).stem}.fcpxml"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(build_xml(plan, overlays), encoding="utf-8")
     print(f"[OK] FCPXML exportado: {out_path}")
     return 0
 

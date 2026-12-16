@@ -15,6 +15,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT_DIR / "mcp.manifest.json"
 SKILLS_SRC = ROOT_DIR / "skills"
 ENV_PATH = ROOT_DIR / ".env"
+MANAGED_MARKER = ".managed-by-ai-creator-kit.json"
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -151,7 +152,10 @@ def merge_json_config(path: Path, key: str, new_entries: dict[str, Any], dry_run
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
-    path.write_text(json.dumps(existing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(existing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
     print(f"  [OK] Sincronizado {path}")
 
 
@@ -176,14 +180,22 @@ def sync_skills(dry_run: bool) -> None:
         dest_root.mkdir(parents=True, exist_ok=True)
         for s in skills:
             target = dest_root / s.name
+            marker = target / MANAGED_MARKER
             if target.exists():
+                if not marker.exists():
+                    print(f"  [skip] {target} existe y no es gestionado por ai-creator-kit (no se toca)")
+                    continue
                 shutil.rmtree(target)
             shutil.copytree(s, target)
+            (target / MANAGED_MARKER).write_text("{\"managed_by\": \"ai-creator-kit\"}\n", encoding="utf-8")
         print(f"  [OK] {len(skills)} skills copiados a {dest_root}")
 
 
 def export_chatgpt_connectors(servers: dict[str, dict[str, Any]], dry_run: bool) -> None:
-    http_only = {k: v for k, v in servers.items() if "url" in v}
+    http_only = {k: {kk: vv for kk, vv in v.items() if kk != "headers"} for k, v in servers.items() if "url" in v}
+    for k, v in servers.items():
+        if "url" in v and "headers" in v:
+            http_only[k]["headers_note"] = "Agrega tu token manualmente en ChatGPT Connectors (no se exporta)."
     export_path = ROOT_DIR / "exports" / "chatgpt-mcp-connectors.json"
     payload = {
         "note": "Importa estas URLs en ChatGPT Desktop / Connectors (MCP remoto HTTP).",
