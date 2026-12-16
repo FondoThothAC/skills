@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "profiles": {
     "music": {
       "description": "Producción musical, SFX y control de DAWs",
@@ -7,8 +7,14 @@
         "suno": {
           "transport": "http",
           "url": "https://api.suno.com/mcp",
-          "os": ["darwin", "win32", "linux"],
-          "required": false
+          "os": [
+            "darwin",
+            "win32",
+            "linux"
+          ],
+          "required": false,
+          "status": "reachable",
+          "notes": "Endpoint responde 401: requiere sesión/OAuth. Funcionalidad no probada."
         },
         "epidemic-sound": {
           "transport": "http",
@@ -16,38 +22,83 @@
           "headers_env": {
             "Authorization": "Bearer ${EPIDEMIC_SOUND_MCP_API_KEY}"
           },
-          "os": ["darwin", "win32", "linux"],
-          "required": false
+          "os": [
+            "darwin",
+            "win32",
+            "linux"
+          ],
+          "required": false,
+          "status": "reachable",
+          "notes": "Endpoint responde 401: requiere EPIDEMIC_SOUND_MCP_API_KEY. No probado."
         },
         "reaper-mcp": {
           "transport": "stdio",
           "command": "uvx",
-          "args": ["twelvetake-reaper-mcp"],
-          "os": ["darwin", "win32", "linux"],
+          "args": [
+            "twelvetake-reaper-mcp"
+          ],
+          "os": [
+            "darwin",
+            "win32",
+            "linux"
+          ],
           "detect_app": {
-            "darwin": ["/Applications/REAPER.app", "/Applications/REAPER64.app"],
-            "win32": ["C:/Program Files/REAPER (x64)/reaper.exe", "C:/Program Files/REAPER/reaper.exe"],
-            "linux": ["/usr/bin/reaper", "/opt/REAPER/reaper"]
-          }
+            "darwin": [
+              "/Applications/REAPER.app",
+              "/Applications/REAPER64.app"
+            ],
+            "win32": [
+              "C:/Program Files/REAPER (x64)/reaper.exe",
+              "C:/Program Files/REAPER/reaper.exe"
+            ],
+            "linux": [
+              "/usr/bin/reaper",
+              "/opt/REAPER/reaper"
+            ]
+          },
+          "status": "experimental",
+          "notes": "Paquete existe en PyPI (verificado 2026-12-15). Sin probar con REAPER."
         },
         "ableton-mcp": {
           "transport": "stdio",
           "command": "uvx",
-          "args": ["ableton-mcp"],
-          "os": ["darwin", "win32"],
+          "args": [
+            "ableton-mcp"
+          ],
+          "os": [
+            "darwin",
+            "win32"
+          ],
           "detect_app": {
-            "darwin": ["/Applications/Ableton Live 12 Suite.app", "/Applications/Ableton Live 11 Suite.app"],
-            "win32": ["C:/ProgramData/Ableton"]
-          }
+            "darwin": [
+              "/Applications/Ableton Live 12 Suite.app",
+              "/Applications/Ableton Live 11 Suite.app"
+            ],
+            "win32": [
+              "C:/ProgramData/Ableton"
+            ]
+          },
+          "status": "experimental",
+          "notes": "Paquete existe en PyPI (verificado 2026-12-15). Sin probar con Ableton."
         },
         "logic-pro-mcp": {
           "transport": "stdio",
           "command": "uvx",
-          "args": ["--from", "git+https://github.com/koltyj/logic-pro-mcp", "logic-pro-mcp"],
-          "os": ["darwin"],
+          "args": [
+            "--from",
+            "git+https://github.com/koltyj/logic-pro-mcp@ec9179f458b03b490ea989a992899200fe828efb",
+            "logic-pro-mcp"
+          ],
+          "os": [
+            "darwin"
+          ],
           "detect_app": {
-            "darwin": ["/Applications/Logic Pro.app"]
-          }
+            "darwin": [
+              "/Applications/Logic Pro.app"
+            ]
+          },
+          "status": "experimental",
+          "notes": "Repo fijado al commit ec9179f. Sin probar con Logic Pro."
         }
       }
     },
@@ -57,19 +108,40 @@
         "outlierkit": {
           "transport": "http",
           "url": "https://outlierkit.com/mcp",
-          "os": ["darwin", "win32", "linux"],
-          "required": false
+          "os": [
+            "darwin",
+            "win32",
+            "linux"
+          ],
+          "required": false,
+          "status": "reachable",
+          "notes": "Endpoint responde (405 a GET). No probado."
         },
         "chatcut": {
           "transport": "stdio",
           "command": "npx",
-          "args": ["-y", "@chatcut/mcp-server"],
-          "os": ["darwin", "win32", "linux"],
+          "args": [
+            "-y",
+            "@chatcut/mcp-server"
+          ],
+          "os": [
+            "darwin",
+            "win32",
+            "linux"
+          ],
           "detect_app": {
-            "darwin": ["/Applications/ChatCut.app"],
-            "win32": ["C:/Program Files/ChatCut/ChatCut.exe"],
-            "linux": ["/usr/bin/chatcut"]
-          }
+            "darwin": [
+              "/Applications/ChatCut.app"
+            ],
+            "win32": [
+              "C:/Program Files/ChatCut/ChatCut.exe"
+            ],
+            "linux": [
+              "/usr/bin/chatcut"
+            ]
+          },
+          "status": "broken",
+          "notes": "@chatcut/mcp-server da 404 en npm (2026-12-15). Excluido hasta confirmar el paquete correcto."
         }
       }
     }

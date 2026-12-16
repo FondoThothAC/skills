@@ -73,6 +73,9 @@ def collect_servers(manifest: dict[str, Any], env: dict[str, str], force_all: bo
     selected: dict[str, dict[str, Any]] = {}
     for profile_name, profile in manifest.get("profiles", {}).items():
         for name, cfg in profile.get("servers", {}).items():
+            if cfg.get("status") == "broken":
+                print(f"  [skip] {name}: marcado broken ({cfg.get('notes', '')})")
+                continue
             allowed_os = cfg.get("os", [])
             if allowed_os and current_os not in allowed_os:
                 continue

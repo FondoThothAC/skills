@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 VENDOR_DIR = ROOT_DIR / "vendor"
+YTB_EDIT_KIT_COMMIT = "f9e2cc67632f16fb48a06de957427c2f9711c09d"  # fijado 2026-12-15
 
 
 def run(cmd: list[str], check: bool = False) -> int:
@@ -49,10 +50,12 @@ def install_ytb_edit_kit(dry_run: bool) -> None:
     VENDOR_DIR.mkdir(parents=True, exist_ok=True)
     if (target / ".git").exists():
         print("[+] Actualizando vendor/ytb-edit-kit...")
-        run(["git", "-C", str(target), "pull", "--ff-only"])
+        run(["git", "-C", str(target), "fetch", "origin"])
+        run(["git", "-C", str(target), "checkout", "--quiet", YTB_EDIT_KIT_COMMIT])
     else:
         print("[+] Clonando https://github.com/Mohcen56/ytb-edit-kit ...")
-        run(["git", "clone", "--depth", "1", "https://github.com/Mohcen56/ytb-edit-kit.git", str(target)])
+        run(["git", "clone", "https://github.com/Mohcen56/ytb-edit-kit.git", str(target)])
+        run(["git", "-C", str(target), "checkout", "--quiet", YTB_EDIT_KIT_COMMIT])
 
 
 def install_locked_skills(dry_run: bool) -> None:

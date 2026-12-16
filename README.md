@@ -56,3 +56,17 @@ cd ai-creator-kit
 Copia `.env.example` a `.env` si tienes llaves de API:
 - `EPIDEMIC_SOUND_MCP_API_KEY`: Token personal de Epidemic Sound (o usa OAuth desde Claude/Cursor).
 - `FREESOUND_API_KEY`: Opcional para búsquedas automatizadas en Freesound.
+
+---
+
+## Estado real de los MCPs (verificado 2026-12-15)
+| MCP | Estado | Nota |
+|---|---|---|
+| `suno`, `epidemic-sound` | reachable | El endpoint responde 401: requiere sesión/API key. Funcionalidad no probada. |
+| `outlierkit` | reachable | El endpoint responde. No probado. |
+| `reaper-mcp`, `ableton-mcp` | experimental | El paquete existe en PyPI. Sin probar con la app. |
+| `logic-pro-mcp` | experimental | Fijado al commit `ec9179f`. Sin probar con Logic. |
+| `chatcut` | broken | `@chatcut/mcp-server` da 404 en npm; se excluye de la sincronización. |
+
+Cada entrada de `mcp.manifest.json` lleva `status` y `notes`. Las versiones externas se fijan en `skills-lock.json` y en `scripts/install_external_kits.py`.
+Limitación conocida: `export_fcpxml.py` pasa el test de estructura, pero no se ha abierto en Final Cut Pro.
