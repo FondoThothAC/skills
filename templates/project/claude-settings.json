@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"import sys, json, subprocess, pathlib; d=json.load(sys.stdin); p=d.get('tool_input',{}).get('file_path',''); ext=pathlib.Path(p).suffix; subprocess.run(['gofmt','-w',p]) if ext=='.go' else None\""
+            "command": "python3 -c \"import sys, json, subprocess, pathlib; d=json.load(sys.stdin); p=d.get('tool_input',{}).get('file_path',''); ext=pathlib.Path(p).suffix; subprocess.run(['gofmt','-w',p]) if ext=='.go' else (subprocess.run(['rustfmt',p]) if ext=='.rs' else None)\""
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Recordatorio: verifica build/tests/lint antes de dar la tarea por terminada (AGENTS.md).'"
+            "command": "echo '[Hook Stop] EPCC: verifica build/tests/lint, actualiza TASKS.md y haz commit limpio antes de cerrar sesión (AGENTS.md).'"
           }
         ]
       }

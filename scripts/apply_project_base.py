@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Aplica cimientos deterministas (AGENTS.md, CLAUDE.md, GEMINI.md, CHATGPT.md y hooks) a proyectos de código."""
+"""Aplica cimientos deterministas (AGENTS.md, CLAUDE.md, GEMINI.md, CHATGPT.md, opencode.json, TASKS.md y hooks) a proyectos de código."""
 
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import stat
 from pathlib import Path
@@ -17,12 +16,18 @@ def detect_stack(project_dir: Path) -> dict[str, str]:
     stack_parts: list[str] = []
     checks: list[str] = []
 
-    if (project_dir / "package.json").exists():
-        stack_parts.append("Node / TypeScript / Vite")
-        checks.append("npm run build / npx tsc --noEmit / npm run lint (si existen)")
     if (project_dir / "go.mod").exists() or any(project_dir.glob("*/go.mod")):
         stack_parts.append("Go API")
-        checks.append("gofmt -l . && go vet ./... && go test ./...")
+        checks.append("gofmt -l . && go vet ./... && go test -race ./...")
+    if (project_dir / "Cargo.toml").exists():
+        stack_parts.append("Rust")
+        checks.append("cargo fmt --check && cargo clippy -- -D warnings && cargo test")
+    if (project_dir / "CMakeLists.txt").exists():
+        stack_parts.append("C / C++ (CMake)")
+        checks.append("cmake --build build")
+    if (project_dir / "package.json").exists():
+        stack_parts.append("Node / TypeScript / Vite")
+        checks.append("npm run lint / npx tsc --noEmit / npm run build (si existen)")
     if any(project_dir.glob("*.php")) or (project_dir / "composer.json").exists():
         stack_parts.append("PHP")
         checks.append("find . -name '*.php' -exec php -l {} +")
@@ -31,7 +36,7 @@ def detect_stack(project_dir: Path) -> dict[str, str]:
         checks.append("uv run pytest / python3 -m py_compile")
 
     return {
-        "STACK": " + ".join(stack_parts) if stack_parts else "Proyecto General",
+        "STACK": " + ".join(stack_parts) if stack_parts else "Proyecto General / Monorepo",
         "CHECKS": "\n".join(f"- `{c}`" for c in checks) if checks else "- Verificar build/tests antes de cerrar",
     }
 
@@ -59,14 +64,32 @@ def apply_to_project(project_dir: Path, dry_run: bool, force: bool) -> None:
     }
     for tmpl_name, out_name in docs.items():
         dst = project_dir / out_name
-        if dst.exists() and not force:
+        if (dst.exists() or dst.is_symlink()) and not force:
             print(f"  [skip] {out_name} ya existe")
             continue
         if dry_run:
             print(f"  [dry-run] Crearía {dst}")
         else:
+            if dst.is_symlink():
+                dst.unlink()
             dst.write_text(render_template(TMPL_DIR / tmpl_name, project_dir.name, stack_info), encoding="utf-8")
             print(f"  [OK] {dst}")
+
+    tasks_dst = project_dir / "TASKS.md"
+    if not tasks_dst.exists():
+        if dry_run:
+            print(f"  [dry-run] Crearía {tasks_dst}")
+        else:
+            tasks_dst.write_text(render_template(TMPL_DIR / "TASKS.md.tmpl", project_dir.name, stack_info), encoding="utf-8")
+            print(f"  [OK] {tasks_dst}")
+
+    opencode_dst = project_dir / "opencode.json"
+    if not opencode_dst.exists() or force:
+        if dry_run:
+            print(f"  [dry-run] Copiaría {opencode_dst}")
+        else:
+            shutil.copy2(TMPL_DIR / "opencode.json", opencode_dst)
+            print(f"  [OK] {opencode_dst}")
 
     claude_settings_dst = project_dir / ".claude" / "settings.json"
     if not claude_settings_dst.exists() or force:
@@ -103,12 +126,13 @@ def main() -> int:
         print(f"[!] No existe: {target}")
         return 1
 
-    if args.single or (target / ".git").exists() or (target / "package.json").exists() or (target / "go.mod").exists():
+    markers = (".git", "package.json", "go.mod", "Cargo.toml", "CMakeLists.txt")
+    if args.single or any((target / m).exists() for m in markers):
         apply_to_project(target, args.dry_run, args.force)
     else:
         for child in sorted(target.iterdir()):
             if child.is_dir() and not child.name.startswith(".") and not child.name.startswith("_") and "no_tocar" not in child.name.lower():
-                if (child / ".git").exists() or (child / "package.json").exists() or (child / "go.mod").exists() or any(child.glob("*.php")):
+                if any((child / m).exists() for m in markers) or any(child.glob("*.php")):
                     apply_to_project(child, args.dry_run, args.force)
     return 0
 

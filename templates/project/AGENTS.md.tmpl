@@ -1,12 +1,21 @@
 # AGENTS.md — {{PROJECT_NAME}}
 
-## Stack
+Compatible con **Antigravity**, **Claude Code / Desktop** (`CLAUDE.md`), **OpenCode Desktop** (`opencode.json`), **Gemini** (`GEMINI.md`) y **ChatGPT Desktop** (`CHATGPT.md`).
+
+## Stack Detectado
 - {{STACK}}
 
-## Reglas de Oro (Trust Before Scale)
-1. **1 tarea = 1 sesión limpia**: No mezclar features no relacionadas ni arrastrar contexto viejo. Usa `TASKS.md` para elegir una sola tarea atómica por sesión.
-2. **Verificación obligatoria**: Nunca des por terminada una tarea sin ejecutar los checks reales y verlos pasar:
+## 1. Flujo Obligatorio: EPCC + Sesiones Limpias
+1. **1 tarea = 1 sesión limpia**: Lee `TASKS.md`, elige **una sola tarea atómica**, impleméntala, verifícala y haz commit antes de cerrar/limpiar la sesión.
+2. **Explore -> Plan -> Code -> Commit (EPCC)**: No edites código sin haber leído los archivos relevantes y definido el plan (`/plan` si toca >2 archivos).
+
+## 2. Principios `pstack` (Cimientos Fuertes & Cero Slop)
+- **Pirámide Invertida de Confianza**: Si un error se repite, no lo corrijas solo en el chat; empújalo a tipos estrictos, linters, tests o a este archivo.
+- **Causa raíz y blast radius mínimo**: Arregla la causa raíz, no síntomas. Toca solo lo necesario.
+- **TDD (`/tdd`) y `/unslop`**: Sin código muerto, sin `TODO`s olvidados, sin dependencias innecesarias y con tests que prueben el cambio real.
+- **Verificación obligatoria**: Prohibido dar por terminada una tarea sin ejecutar los checks reales y verlos pasar:
 {{CHECKS}}
-3. **Pirámide Invertida**: Si un error o patrón se repite, agrega una regla de lint, test o una línea aquí en `AGENTS.md`, no solo lo corrijas en el chat.
-4. **Planificación antes de tocar >2 archivos**: Usa `/plan` antes de editar múltiples módulos.
-5. **Preserva secretos y datos**: Nunca imprimas ni commitees `.env`, llaves SSH ni credenciales.
+- **Preserva secretos y datos**: Nunca imprimas ni commitees `.env`, llaves SSH ni credenciales.
+
+## 3. Gate de Revisión EGM (Antes de Commit en cambios críticos)
+- Audita arquitectura, detalles de código y simplicidad con personas EGM (`egm-design`, `egm-codebase-details`, `egm-zoom-out`, `egm-implementation-readiness`).
