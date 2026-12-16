@@ -55,14 +55,49 @@ def install_ytb_edit_kit(dry_run: bool) -> None:
         run(["git", "clone", "--depth", "1", "https://github.com/Mohcen56/ytb-edit-kit.git", str(target)])
 
 
+def install_locked_skills(dry_run: bool) -> None:
+    """Instala skills externos en el commit exacto de skills-lock.json (reproducible, sin npx a ciegas)."""
+    import json
+
+    lock = json.loads((ROOT_DIR / "skills-lock.json").read_text(encoding="utf-8"))
+    by_source: dict[str, dict] = {}
+    for name, info in lock.get("skills", {}).items():
+        if info.get("sourceType") == "github":
+            by_source.setdefault(info["source"], {"commit": info["commit"], "skills": {}})["skills"][name] = info["skillPath"]
+
+    for source, spec in by_source.items():
+        repo_dir = VENDOR_DIR / source.replace("/", "__")
+        print(f"[+] {source} @ {spec['commit'][:10]} ({len(spec['skills'])} skills)")
+        if dry_run:
+            continue
+        VENDOR_DIR.mkdir(parents=True, exist_ok=True)
+        if not (repo_dir / ".git").exists():
+            run(["git", "clone", "--filter=blob:none", f"https://github.com/{source}.git", str(repo_dir)])
+        run(["git", "-C", str(repo_dir), "fetch", "origin", spec["commit"]])
+        if run(["git", "-C", str(repo_dir), "checkout", "--quiet", spec["commit"]]) != 0:
+            print(f"  [!] No se pudo fijar {spec['commit']}; se omiten skills de {source}")
+            continue
+        dest_root = ROOT_DIR / ".agents" / "skills"
+        dest_root.mkdir(parents=True, exist_ok=True)
+        for name, skill_path in spec["skills"].items():
+            src = repo_dir / Path(skill_path).parent
+            if src.is_dir():
+                dst = dest_root / name
+                if dst.exists():
+                    shutil.rmtree(dst)
+                shutil.copytree(src, dst)
+            else:
+                print(f"  [!] Falta {skill_path} en el commit fijado")
+
+
 def install_hyperframes_and_remotion(dry_run: bool) -> None:
     npm = shutil.which("npm")
     npx = shutil.which("npx")
     if not npm or not npx:
-        print("[!] npm/npx no disponibles; omitiendo HyperFrames CLI y skills.")
+        print("[!] npm/npx no disponibles; omitiendo HyperFrames CLI.")
         return
     if dry_run:
-        print("[dry-run] Instalar hyperframes CLI global y skills de heygen-com/hyperframes + remotion")
+        print("[dry-run] Instalar hyperframes CLI global")
         return
 
     if not shutil.which("hyperframes"):
@@ -70,9 +105,6 @@ def install_hyperframes_and_remotion(dry_run: bool) -> None:
         run([npm, "install", "-g", "hyperframes"])
     else:
         print("[OK] HyperFrames CLI ya instalado.")
-
-    print("[+] Sincronizando skills de HyperFrames (heygen-com/hyperframes)...")
-    run([npx, "-y", "skills", "add", "heygen-com/hyperframes", "--yes"])
 
 
 def install_local_whisper_and_ytdlp(dry_run: bool) -> None:
@@ -100,6 +132,7 @@ def install_local_whisper_and_ytdlp(dry_run: bool) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Instala dependencias externas de ai-creator-kit")
     parser.add_argument("--dry-run", action="store_true", help="Solo mostrar qué se instalaría")
+    parser.add_argument("--minimal", action="store_true", help="Solo skills fijados por lock; sin instalaciones globales (npm -g, uv tool)")
     args = parser.parse_args()
 
     check_node_version()
@@ -107,6 +140,10 @@ def main() -> int:
         path = shutil.which(tool)
         print(f"[{'OK' if path else 'FALTA'}] {tool}: {path or 'no encontrado'}")
 
+    install_locked_skills(args.dry_run)
+    if args.minimal:
+        print("[OK] Modo --minimal: sin instalaciones globales.")
+        return 0
     install_ytb_edit_kit(args.dry_run)
     install_hyperframes_and_remotion(args.dry_run)
     install_local_whisper_and_ytdlp(args.dry_run)
