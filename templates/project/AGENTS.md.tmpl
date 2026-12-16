@@ -1,0 +1,12 @@
+# AGENTS.md — {{PROJECT_NAME}}
+
+## Stack
+- {{STACK}}
+
+## Reglas de Oro (Trust Before Scale)
+1. **1 tarea = 1 sesión limpia**: No mezclar features no relacionadas ni arrastrar contexto viejo. Usa `TASKS.md` para elegir una sola tarea atómica por sesión.
+2. **Verificación obligatoria**: Nunca des por terminada una tarea sin ejecutar los checks reales y verlos pasar:
+{{CHECKS}}
+3. **Pirámide Invertida**: Si un error o patrón se repite, agrega una regla de lint, test o una línea aquí en `AGENTS.md`, no solo lo corrijas en el chat.
+4. **Planificación antes de tocar >2 archivos**: Usa `/plan` antes de editar múltiples módulos.
+5. **Preserva secretos y datos**: Nunca imprimas ni commitees `.env`, llaves SSH ni credenciales.
